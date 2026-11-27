@@ -1,0 +1,82 @@
+import express, { type Express } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
+import { errorHandler, requestLogger } from './middlewares/index.js';
+import { registerEventHandlers } from './events/index.js';
+import { sendSuccess } from './utils/index.js';
+import { swaggerSpec } from './config/swagger.js';
+
+// ─── Bootstrap ──────────────────────────────────────────
+
+registerEventHandlers();
+
+const app: Express = express();
+
+// ─── Security & Parsing Middleware ──────────────────────
+
+app.use(helmet() as unknown as express.RequestHandler);
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  }),
+);
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(requestLogger as unknown as express.RequestHandler);
+
+// ─── API Documentation ─────────────────────────────────
+
+app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec) as express.RequestHandler);
+
+// ─── Health Check ───────────────────────────────────────
+
+/**
+ * @openapi
+ * /health:
+ *   get:
+ *     summary: Health check
+ *     tags: [System]
+ *     responses:
+ *       200:
+ *         description: Service is healthy
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/HealthResponse'
+ */
+app.get('/api/health', (_req, res) => {
+  sendSuccess(res, {
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    environment: process.env.NODE_ENV || 'development',
+  });
+});
+
+// ─── Module Routes (registered in subsequent phases) ────
+
+// app.use('/api/auth', authRouter);
+// app.use('/api/tickets', ticketsRouter);
+// app.use('/api/comments', commentsRouter);
+
+// ─── 404 Handler ────────────────────────────────────────
+
+app.use('/api/{*splat}', (_req, res) => {
+  res.status(404).json({
+    success: false,
+    error: {
+      code: 'NOT_FOUND',
+      message: 'The requested endpoint does not exist',
+    },
+  });
+});
+
+// ─── Error Handler ──────────────────────────────────────
+
+app.use(errorHandler as unknown as express.ErrorRequestHandler);
+
+export default app;

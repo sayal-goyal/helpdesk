@@ -1,0 +1,36 @@
+{
+  "name": "@helpdesk/frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "echo 'No tests configured'"
+  },
+  "dependencies": {
+    "@helpdesk/contracts": "workspace:*",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "next": "15.5.29",
+    "lucide-react": "^0.513.0",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.3.0",
+    "class-variance-authority": "^0.7.1"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3",
+    "@next/eslint-plugin-next": "15.5.29",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "15.5.29",
+    "eslint-plugin-react-hooks": "^5",
+    "tailwindcss": "^4",
+    "typescript": "^5.9.3"
+  }
+}
