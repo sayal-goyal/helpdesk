@@ -62,11 +62,11 @@ describe('Contracts - Status Transitions', () => {
 describe('Contracts - Validation Constants', () => {
   it('has expected password constraints', () => {
     expect(VALIDATION.PASSWORD_MIN).toBe(8);
-    expect(VALIDATION.PASSWORD_MAX).toBe(128);
+    expect(VALIDATION.PASSWORD_MAX).toBe(72); // bcrypt 72-byte limit
   });
 
   it('has expected pagination defaults', () => {
-    expect(VALIDATION.PAGE_SIZE_DEFAULT).toBe(10);
+    expect(VALIDATION.PAGE_SIZE_DEFAULT).toBe(20);
     expect(VALIDATION.PAGE_SIZE_MAX).toBe(100);
   });
 });

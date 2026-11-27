@@ -6,6 +6,11 @@ import { errorHandler, requestLogger } from './middlewares/index.js';
 import { registerEventHandlers } from './events/index.js';
 import { sendSuccess } from './utils/index.js';
 import { swaggerSpec } from './config/swagger.js';
+import { authRouter } from './modules/auth/index.js';
+import { ticketsRouter } from './modules/tickets/index.js';
+import { commentsRouter } from './modules/comments/index.js';
+import { activityRouter } from './modules/activity/index.js';
+import { dashboardRouter } from './modules/dashboard/index.js';
 
 // ─── Bootstrap ──────────────────────────────────────────
 
@@ -57,11 +62,13 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// ─── Module Routes (registered in subsequent phases) ────
+// ─── Module Routes ───────────────────────────────────────
 
-// app.use('/api/auth', authRouter);
-// app.use('/api/tickets', ticketsRouter);
-// app.use('/api/comments', commentsRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/tickets', ticketsRouter);
+app.use('/api/tickets/:ticketId/comments', commentsRouter);
+app.use('/api/tickets/:ticketId/activity', activityRouter);
+app.use('/api/dashboard', dashboardRouter);
 
 // ─── 404 Handler ────────────────────────────────────────
 

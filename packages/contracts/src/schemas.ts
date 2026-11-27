@@ -1,11 +1,15 @@
 import { z } from 'zod/v4';
-import { VALIDATION } from './constants.js';
+import { VALIDATION, SORTABLE_TICKET_FIELDS } from './constants.js';
+import { TicketStatus, TicketPriority, TicketCategory } from './enums.js';
 
 // ─── Reusable field schemas ─────────────────────────────
 
 export const uuidSchema = z.uuid();
 
-export const emailSchema = z.email().max(VALIDATION.EMAIL_MAX).transform((v) => v.toLowerCase().trim());
+export const emailSchema = z
+  .email()
+  .max(VALIDATION.EMAIL_MAX)
+  .transform((v) => v.toLowerCase().trim());
 
 export const passwordSchema = z.string().min(VALIDATION.PASSWORD_MIN).max(VALIDATION.PASSWORD_MAX);
 
@@ -19,11 +23,71 @@ export const descriptionSchema = z
   .max(VALIDATION.DESCRIPTION_MAX)
   .trim();
 
-export const commentSchema = z
-  .string()
-  .min(VALIDATION.COMMENT_MIN)
-  .max(VALIDATION.COMMENT_MAX)
-  .trim();
+export const commentSchema = z.string().min(VALIDATION.COMMENT_MIN).max(VALIDATION.COMMENT_MAX).trim();
+
+// ─── Auth schemas ───────────────────────────────────────
+
+export const registerSchema = z.object({
+  name: nameSchema,
+  email: emailSchema,
+  password: passwordSchema,
+});
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema,
+});
+
+// ─── Ticket schemas ─────────────────────────────────────
+
+export const createTicketSchema = z.object({
+  title: titleSchema,
+  description: descriptionSchema,
+  category: z.nativeEnum(TicketCategory),
+  priority: z.nativeEnum(TicketPriority).optional().default(TicketPriority.MEDIUM),
+});
+
+export const updateTicketSchema = z
+  .object({
+    title: titleSchema.optional(),
+    description: descriptionSchema.optional(),
+    category: z.nativeEnum(TicketCategory).optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided',
+  });
+
+export const updateStatusSchema = z.object({
+  status: z.nativeEnum(TicketStatus),
+});
+
+export const updatePrioritySchema = z.object({
+  priority: z.nativeEnum(TicketPriority),
+});
+
+// ─── Comment schemas ────────────────────────────────────
+
+export const createCommentSchema = z.object({
+  message: commentSchema,
+});
+
+// ─── Query schemas ──────────────────────────────────────
+
+export const ticketQuerySchema = z.object({
+  search: z.string().max(200).optional(),
+  status: z.nativeEnum(TicketStatus).optional(),
+  priority: z.nativeEnum(TicketPriority).optional(),
+  category: z.nativeEnum(TicketCategory).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(VALIDATION.PAGE_SIZE_MAX)
+    .default(VALIDATION.PAGE_SIZE_DEFAULT),
+  sortBy: z.enum(SORTABLE_TICKET_FIELDS).default('createdAt'),
+  sortOrder: z.enum(['asc', 'desc']).default('desc'),
+});
 
 // ─── Pagination schema ──────────────────────────────────
 
