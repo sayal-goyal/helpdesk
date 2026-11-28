@@ -93,10 +93,21 @@ bun run admin:create
 ### 5. Start development servers
 
 ```bash
-# Terminal 1 — Backend (port 4000)
+# From repository root — builds @helpdesk/contracts, then runs contracts watch,
+# backend (port 4000), and frontend (port 3000) concurrently
+bun run dev
+```
+
+Or run them individually:
+
+```bash
+# Terminal 1 — Contracts watch
+cd packages/contracts && bun run dev
+
+# Terminal 2 — Backend (port 4000)
 cd apps/backend && bun dev
 
-# Terminal 2 — Frontend (port 3000)
+# Terminal 3 — Frontend (port 3000)
 cd apps/frontend && bun dev
 ```
 

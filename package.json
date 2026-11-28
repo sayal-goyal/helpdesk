@@ -6,7 +6,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun run --filter '*' dev",
+    "dev": "bun run --filter '@helpdesk/contracts' build && exec bun run --parallel --no-orphans --filter '*' dev",
     "build": "bun run --filter '@helpdesk/contracts' build && bun run --filter '@helpdesk/backend' build && bun run --filter '@helpdesk/frontend' build",
     "lint": "bun run --filter '*' lint",
     "typecheck": "bun run --filter '*' typecheck",
