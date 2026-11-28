@@ -10,7 +10,10 @@ export async function GET() {
 
   try {
     const user = await apiGetMe(token);
-    return NextResponse.json({ user });
+    return NextResponse.json(
+      { user },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+    );
   } catch (err) {
     if (err instanceof ApiError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

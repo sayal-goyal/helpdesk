@@ -28,7 +28,11 @@ export async function listTicketsHandler(req: Request, res: Response): Promise<v
 
 export async function createTicketHandler(req: Request, res: Response): Promise<void> {
   const authReq = req as AuthenticatedRequest;
-  const ticket = await ticketsService.createTicket(authReq.user.id, req.body);
+  const ticket = await ticketsService.createTicket(
+    authReq.user.id,
+    authReq.user.role === UserRole.ADMIN,
+    req.body,
+  );
   sendSuccess(res, ticket, 201);
 }
 

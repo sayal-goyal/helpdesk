@@ -63,7 +63,7 @@ export async function listComments(
     prisma.comment.findMany({
       where: { ticketId },
       select: commentSelect,
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       skip: (params.page - 1) * params.limit,
       take: params.limit,
     }),

@@ -7,9 +7,9 @@ import { TicketStatus, TicketPriority, TicketCategory } from './enums.js';
 export const uuidSchema = z.uuid();
 
 export const emailSchema = z
-  .email()
-  .max(VALIDATION.EMAIL_MAX)
-  .transform((v) => v.toLowerCase().trim());
+  .string()
+  .transform((v) => v.toLowerCase().trim())
+  .pipe(z.email().max(VALIDATION.EMAIL_MAX));
 
 export const passwordSchema = z
   .string()
@@ -37,12 +37,12 @@ export const registerSchema = z.object({
   name: nameSchema,
   email: emailSchema,
   password: passwordSchema,
-});
+}).strict();
 
 export const loginSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
-});
+}).strict();
 
 // ─── Ticket schemas ─────────────────────────────────────
 
@@ -51,7 +51,7 @@ export const createTicketSchema = z.object({
   description: descriptionSchema,
   category: z.nativeEnum(TicketCategory),
   priority: z.nativeEnum(TicketPriority).optional().default(TicketPriority.MEDIUM),
-});
+}).strict();
 
 export const updateTicketSchema = z
   .object({
@@ -59,23 +59,24 @@ export const updateTicketSchema = z
     description: descriptionSchema.optional(),
     category: z.nativeEnum(TicketCategory).optional(),
   })
+  .strict()
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided',
   });
 
 export const updateStatusSchema = z.object({
   status: z.nativeEnum(TicketStatus),
-});
+}).strict();
 
 export const updatePrioritySchema = z.object({
   priority: z.nativeEnum(TicketPriority),
-});
+}).strict();
 
 // ─── Comment schemas ────────────────────────────────────
 
 export const createCommentSchema = z.object({
   message: commentSchema,
-});
+}).strict();
 
 export const commentQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

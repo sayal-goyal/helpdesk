@@ -10,7 +10,10 @@ export async function POST(req: NextRequest) {
     const result = await apiLogin(email, password);
     await setAuthCookie(result.token);
 
-    return NextResponse.json({ user: result.user });
+    return NextResponse.json(
+      { user: result.user },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+    );
   } catch (err) {
     if (err instanceof ApiError) {
       return NextResponse.json(

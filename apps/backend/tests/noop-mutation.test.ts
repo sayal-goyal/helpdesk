@@ -46,6 +46,8 @@ const baseTicket = {
 
 function makeMockTx(returnTicket = baseTicket) {
   return {
+    // $executeRaw is called by lockTicket for SELECT FOR UPDATE
+    $executeRaw: vi.fn().mockResolvedValue(1),
     ticket: {
       findFirst: vi.fn().mockResolvedValue(returnTicket),
       findUnique: vi.fn().mockResolvedValue(returnTicket),

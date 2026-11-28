@@ -17,7 +17,8 @@
     "prisma:migrate:create": "prisma migrate dev --create-only",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
-    "admin:create": "tsx src/scripts/create-admin.ts"
+    "admin:create": "tsx src/scripts/create-admin.ts",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@helpdesk/contracts": "workspace:*",

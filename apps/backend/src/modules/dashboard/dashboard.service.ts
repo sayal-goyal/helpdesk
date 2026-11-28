@@ -39,17 +39,18 @@ export async function getDashboardStats(params: DashboardParams): Promise<Dashbo
       where: ticketWhere,
       _count: { _all: true },
     }),
-    // For users, only show activity for their own tickets
+    // Exclude activity from deleted tickets for both roles
     isAdmin
       ? prisma.activityLog.findMany({
           take: 10,
-          orderBy: { createdAt: 'desc' },
+          where: { ticket: { deletedAt: null } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
           include: { actor: { select: { id: true, name: true } } },
         })
       : prisma.activityLog.findMany({
           take: 10,
           where: { ticket: { userId, deletedAt: null } },
-          orderBy: { createdAt: 'desc' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
           include: { actor: { select: { id: true, name: true } } },
         }),
   ]);

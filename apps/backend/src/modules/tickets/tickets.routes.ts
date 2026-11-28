@@ -121,7 +121,8 @@ router.get('/', validate({ query: ticketQuerySchema }), listTicketsHandler);
  *       422:
  *         description: Validation error
  */
-router.post('/', validate({ body: createTicketSchema }), createTicketHandler);
+// Only USERs can create tickets — admins manage, not submit
+router.post('/', authorize('USER'), validate({ body: createTicketSchema }), createTicketHandler);
 
 /**
  * @openapi
@@ -182,7 +183,7 @@ router.get('/:id', validate({ params: idParamSchema }), getTicketHandler);
  *       404:
  *         description: Ticket not found
  */
-router.patch('/:id', validate({ params: idParamSchema, body: updateTicketSchema }), updateTicketHandler);
+router.patch('/:id', authorize('USER'), validate({ params: idParamSchema, body: updateTicketSchema }), updateTicketHandler);
 
 /**
  * @openapi
@@ -207,7 +208,7 @@ router.patch('/:id', validate({ params: idParamSchema, body: updateTicketSchema 
  *       404:
  *         description: Ticket not found
  */
-router.delete('/:id', validate({ params: idParamSchema }), deleteTicketHandler);
+router.delete('/:id', authorize('USER'), validate({ params: idParamSchema }), deleteTicketHandler);
 
 /**
  * @openapi

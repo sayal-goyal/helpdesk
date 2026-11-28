@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "buildCommand": "cd ../.. && bun run --filter '@helpdesk/contracts' build && cd apps/frontend && bun run build",
+  "installCommand": "cd ../.. && bun install --frozen-lockfile",
+  "outputDirectory": ".next",
+  "framework": "nextjs",
+  "regions": ["bom1"],
+  "env": {
+    "NODE_ENV": "production"
+  },
+  "build": {
+    "env": {
+      "NODE_ENV": "production"
+    }
+  }
+}
