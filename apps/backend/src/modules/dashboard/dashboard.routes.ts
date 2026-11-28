@@ -1,5 +1,5 @@
 import { Router, type IRouter } from 'express';
-import { authenticate, authorize } from '../../middlewares/index.js';
+import { authenticate } from '../../middlewares/index.js';
 import { getDashboardHandler } from './dashboard.controller.js';
 
 const router: IRouter = Router();
@@ -8,7 +8,7 @@ const router: IRouter = Router();
  * @openapi
  * /dashboard/stats:
  *   get:
- *     summary: Get overall helpdesk statistics (admin only)
+ *     summary: Get helpdesk statistics (admin sees all, user sees their own)
  *     tags: [Dashboard]
  *     security:
  *       - bearerAuth: []
@@ -17,9 +17,7 @@ const router: IRouter = Router();
  *         description: Aggregated helpdesk statistics
  *       401:
  *         description: Not authenticated
- *       403:
- *         description: Admin access required
  */
-router.get('/stats', authenticate, authorize('ADMIN'), getDashboardHandler);
+router.get('/stats', authenticate, getDashboardHandler);
 
 export default router;

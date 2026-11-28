@@ -24,7 +24,15 @@ function toUserResponse(user: {
 
 function signToken(user: { id: string; email: string; role: string }): string {
   const secret = process.env.JWT_SECRET!;
-  const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
+  const expiresIn = process.env.JWT_EXPIRES_IN || '1h';
+
+  // Fix 7: Runtime guards
+  if (!user.id || typeof user.id !== 'string') {
+    throw new Error('Invalid userId: must be a non-empty string');
+  }
+  if (secret.length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters');
+  }
 
   const payload: AuthTokenPayload = {
     userId: user.id,

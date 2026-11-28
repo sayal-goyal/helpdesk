@@ -173,23 +173,54 @@ export async function updateTicket(
   isAdmin: boolean,
   data: { title?: string; description?: string; category?: string },
 ): Promise<TicketResponse> {
-  const ticket = await prisma.ticket.findFirst({
-    where: { id: ticketId, deletedAt: null },
-  });
-
-  if (!ticket) throw new NotFoundError('Ticket not found');
-
-  if (!isAdmin) {
-    if (ticket.userId !== userId) throw new ForbiddenError('You can only edit your own tickets');
-    if (ticket.status !== TicketStatus.OPEN) {
-      throw new BadRequestError('Only OPEN tickets can be edited');
-    }
-  }
-
   const updated = await prisma.$transaction(async (tx: TransactionClient) => {
+    // Fix 1: Read ticket INSIDE the transaction for atomicity
+    const ticket = await tx.ticket.findFirst({
+      where: { id: ticketId, deletedAt: null },
+    });
+
+    if (!ticket) throw new NotFoundError('Ticket not found');
+
+    if (!isAdmin) {
+      if (ticket.userId !== userId) throw new ForbiddenError('You can only edit your own tickets');
+      if (ticket.status !== TicketStatus.OPEN) {
+        throw new BadRequestError('Only OPEN tickets can be edited');
+      }
+    }
+
+    // Fix 10: ADMIN cannot update description — filter it out for admin path
+    const updateData: { title?: string; description?: string; category?: string } = { ...data };
+    if (isAdmin) {
+      delete updateData.description;
+    }
+
+    // Fix 6: No-op — if nothing actually changed, skip update and event
+    const changedFields: Record<string, string> = {};
+    if (updateData.title !== undefined && updateData.title !== ticket.title) {
+      changedFields['title'] = updateData.title;
+    }
+    if (
+      updateData.description !== undefined &&
+      updateData.description !== ticket.description
+    ) {
+      changedFields['description'] = updateData.description;
+    }
+    if (updateData.category !== undefined && updateData.category !== ticket.category) {
+      changedFields['category'] = updateData.category;
+    }
+
+    if (Object.keys(changedFields).length === 0) {
+      // Nothing changed — return current state without update or event
+      const current = await tx.ticket.findUnique({
+        where: { id: ticketId },
+        select: ticketSelect,
+      });
+      return current!;
+    }
+
     const result = await tx.ticket.update({
       where: { id: ticketId },
-      data: data as Record<string, string>,
+      data: changedFields as Record<string, string>,
       select: ticketSelect,
     });
 
@@ -198,7 +229,7 @@ export async function updateTicket(
         type: ActivityEventType.TICKET_UPDATED,
         ticketId,
         actorId: userId,
-        metadata: { changes: Object.keys(data) },
+        metadata: { changes: Object.keys(changedFields) },
       },
       tx,
     );
@@ -214,20 +245,21 @@ export async function deleteTicket(
   userId: string,
   isAdmin: boolean,
 ): Promise<void> {
-  const ticket = await prisma.ticket.findFirst({
-    where: { id: ticketId, deletedAt: null },
-  });
-
-  if (!ticket) throw new NotFoundError('Ticket not found');
-
-  if (!isAdmin) {
-    if (ticket.userId !== userId) throw new ForbiddenError('You can only delete your own tickets');
-    if (ticket.status !== TicketStatus.OPEN) {
-      throw new BadRequestError('Only OPEN tickets can be deleted');
-    }
-  }
-
   await prisma.$transaction(async (tx: TransactionClient) => {
+    // Fix 1: Read ticket INSIDE the transaction for atomicity
+    const ticket = await tx.ticket.findFirst({
+      where: { id: ticketId, deletedAt: null },
+    });
+
+    if (!ticket) throw new NotFoundError('Ticket not found');
+
+    if (!isAdmin) {
+      if (ticket.userId !== userId) throw new ForbiddenError('You can only delete your own tickets');
+      if (ticket.status !== TicketStatus.OPEN) {
+        throw new BadRequestError('Only OPEN tickets can be deleted');
+      }
+    }
+
     await tx.ticket.update({
       where: { id: ticketId },
       data: { deletedAt: new Date() },
@@ -250,53 +282,71 @@ export async function updateTicketStatus(
   userId: string,
   newStatus: TicketStatus,
 ): Promise<TicketResponse> {
-  const ticket = await prisma.ticket.findFirst({
-    where: { id: ticketId, deletedAt: null },
-  });
-
-  if (!ticket) throw new NotFoundError('Ticket not found');
-
-  const currentStatus = ticket.status as TicketStatus;
-  const allowed = ALLOWED_STATUS_TRANSITIONS[currentStatus];
-
-  if (!allowed.includes(newStatus)) {
-    throw new BadRequestError(
-      `Cannot transition from ${currentStatus} to ${newStatus}. Allowed: ${allowed.join(', ') || 'none (terminal state)'}`,
-    );
-  }
-
-  // Manage resolvedAt consistently
-  let resolvedAt: Date | null = ticket.resolvedAt;
-  if (newStatus === TicketStatus.RESOLVED) {
-    resolvedAt = resolvedAt ?? new Date();
-  } else if (newStatus === TicketStatus.CLOSED) {
-    resolvedAt = resolvedAt ?? new Date();
-  } else {
-    // Reopening: clear resolvedAt
-    resolvedAt = null;
-  }
-
   const updated = await prisma.$transaction(async (tx: TransactionClient) => {
+    // Fix 1: Read ticket INSIDE the transaction for atomicity
+    const ticket = await tx.ticket.findFirst({
+      where: { id: ticketId, deletedAt: null },
+    });
+
+    if (!ticket) throw new NotFoundError('Ticket not found');
+
+    const currentStatus = ticket.status as TicketStatus;
+    const allowed = ALLOWED_STATUS_TRANSITIONS[currentStatus];
+
+    if (!allowed.includes(newStatus)) {
+      throw new BadRequestError(
+        `Cannot transition from ${currentStatus} to ${newStatus}. Allowed: ${allowed.join(', ') || 'none (terminal state)'}`,
+      );
+    }
+
+    // Manage resolvedAt consistently
+    let resolvedAt: Date | null = ticket.resolvedAt;
+    if (newStatus === TicketStatus.RESOLVED) {
+      resolvedAt = resolvedAt ?? new Date();
+    } else if (newStatus === TicketStatus.CLOSED) {
+      resolvedAt = resolvedAt ?? new Date();
+    } else {
+      // Reopening: clear resolvedAt
+      resolvedAt = null;
+    }
+
     const result = await tx.ticket.update({
       where: { id: ticketId },
       data: { status: newStatus as never, resolvedAt },
       select: ticketSelect,
     });
 
-    const eventType =
-      newStatus === TicketStatus.RESOLVED
-        ? ActivityEventType.TICKET_RESOLVED
-        : ActivityEventType.STATUS_CHANGED;
-
-    await eventDispatcher.dispatch(
-      {
-        type: eventType,
-        ticketId,
-        actorId: userId,
-        metadata: { from: currentStatus, to: newStatus },
-      },
-      tx,
-    );
+    // Fix 5: Emit BOTH STATUS_CHANGED and TICKET_RESOLVED when resolving
+    if (newStatus === TicketStatus.RESOLVED) {
+      await eventDispatcher.dispatch(
+        {
+          type: ActivityEventType.STATUS_CHANGED,
+          ticketId,
+          actorId: userId,
+          metadata: { from: currentStatus, to: newStatus },
+        },
+        tx,
+      );
+      await eventDispatcher.dispatch(
+        {
+          type: ActivityEventType.TICKET_RESOLVED,
+          ticketId,
+          actorId: userId,
+          metadata: { from: currentStatus, to: newStatus },
+        },
+        tx,
+      );
+    } else {
+      await eventDispatcher.dispatch(
+        {
+          type: ActivityEventType.STATUS_CHANGED,
+          ticketId,
+          actorId: userId,
+          metadata: { from: currentStatus, to: newStatus },
+        },
+        tx,
+      );
+    }
 
     return result;
   });
@@ -309,13 +359,23 @@ export async function updateTicketPriority(
   userId: string,
   newPriority: string,
 ): Promise<TicketResponse> {
-  const ticket = await prisma.ticket.findFirst({
-    where: { id: ticketId, deletedAt: null },
-  });
-
-  if (!ticket) throw new NotFoundError('Ticket not found');
-
   const updated = await prisma.$transaction(async (tx: TransactionClient) => {
+    // Fix 1: Read ticket INSIDE the transaction for atomicity
+    const ticket = await tx.ticket.findFirst({
+      where: { id: ticketId, deletedAt: null },
+    });
+
+    if (!ticket) throw new NotFoundError('Ticket not found');
+
+    // Fix 6: No-op — if priority hasn't changed, skip update/event
+    if (newPriority === ticket.priority) {
+      const current = await tx.ticket.findUnique({
+        where: { id: ticketId },
+        select: ticketSelect,
+      });
+      return current!;
+    }
+
     const result = await tx.ticket.update({
       where: { id: ticketId },
       data: { priority: newPriority as never },

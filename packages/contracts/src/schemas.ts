@@ -11,19 +11,25 @@ export const emailSchema = z
   .max(VALIDATION.EMAIL_MAX)
   .transform((v) => v.toLowerCase().trim());
 
-export const passwordSchema = z.string().min(VALIDATION.PASSWORD_MIN).max(VALIDATION.PASSWORD_MAX);
+export const passwordSchema = z
+  .string()
+  .min(VALIDATION.PASSWORD_MIN)
+  .max(VALIDATION.PASSWORD_MAX)
+  .refine((val) => new TextEncoder().encode(val).length <= VALIDATION.PASSWORD_MAX, {
+    message: `Password must not exceed ${VALIDATION.PASSWORD_MAX} UTF-8 bytes`,
+  });
 
-export const nameSchema = z.string().min(VALIDATION.NAME_MIN).max(VALIDATION.NAME_MAX).trim();
+export const nameSchema = z.string().trim().min(VALIDATION.NAME_MIN).max(VALIDATION.NAME_MAX);
 
-export const titleSchema = z.string().min(VALIDATION.TITLE_MIN).max(VALIDATION.TITLE_MAX).trim();
+export const titleSchema = z.string().trim().min(VALIDATION.TITLE_MIN).max(VALIDATION.TITLE_MAX);
 
 export const descriptionSchema = z
   .string()
+  .trim()
   .min(VALIDATION.DESCRIPTION_MIN)
-  .max(VALIDATION.DESCRIPTION_MAX)
-  .trim();
+  .max(VALIDATION.DESCRIPTION_MAX);
 
-export const commentSchema = z.string().min(VALIDATION.COMMENT_MIN).max(VALIDATION.COMMENT_MAX).trim();
+export const commentSchema = z.string().trim().min(VALIDATION.COMMENT_MIN).max(VALIDATION.COMMENT_MAX);
 
 // ─── Auth schemas ───────────────────────────────────────
 
@@ -71,10 +77,15 @@ export const createCommentSchema = z.object({
   message: commentSchema,
 });
 
+export const commentQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 // ─── Query schemas ──────────────────────────────────────
 
 export const ticketQuerySchema = z.object({
-  search: z.string().max(200).optional(),
+  search: z.string().trim().max(200).optional(),
   status: z.nativeEnum(TicketStatus).optional(),
   priority: z.nativeEnum(TicketPriority).optional(),
   category: z.nativeEnum(TicketCategory).optional(),

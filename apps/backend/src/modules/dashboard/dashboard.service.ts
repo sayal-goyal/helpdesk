@@ -1,7 +1,19 @@
 import type { DashboardStats } from '@helpdesk/contracts';
 import { prisma } from '../../database/index.js';
 
-export async function getDashboardStats(): Promise<DashboardStats> {
+interface DashboardParams {
+  userId?: string;
+  isAdmin: boolean;
+}
+
+export async function getDashboardStats(params: DashboardParams): Promise<DashboardStats> {
+  const { userId, isAdmin } = params;
+
+  // Admin sees system-wide stats; user sees only their own tickets
+  const ticketWhere = isAdmin
+    ? { deletedAt: null }
+    : { deletedAt: null, userId };
+
   const [
     totalTickets,
     openTickets,
@@ -12,26 +24,34 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     categoryCounts,
     recentActivity,
   ] = await Promise.all([
-    prisma.ticket.count({ where: { deletedAt: null } }),
-    prisma.ticket.count({ where: { deletedAt: null, status: 'OPEN' } }),
-    prisma.ticket.count({ where: { deletedAt: null, status: 'IN_PROGRESS' } }),
-    prisma.ticket.count({ where: { deletedAt: null, status: 'RESOLVED' } }),
-    prisma.ticket.count({ where: { deletedAt: null, status: 'CLOSED' } }),
+    prisma.ticket.count({ where: ticketWhere }),
+    prisma.ticket.count({ where: { ...ticketWhere, status: 'OPEN' } }),
+    prisma.ticket.count({ where: { ...ticketWhere, status: 'IN_PROGRESS' } }),
+    prisma.ticket.count({ where: { ...ticketWhere, status: 'RESOLVED' } }),
+    prisma.ticket.count({ where: { ...ticketWhere, status: 'CLOSED' } }),
     prisma.ticket.groupBy({
       by: ['priority'],
-      where: { deletedAt: null },
+      where: ticketWhere,
       _count: { _all: true },
     }),
     prisma.ticket.groupBy({
       by: ['category'],
-      where: { deletedAt: null },
+      where: ticketWhere,
       _count: { _all: true },
     }),
-    prisma.activityLog.findMany({
-      take: 10,
-      orderBy: { createdAt: 'desc' },
-      include: { actor: { select: { id: true, name: true } } },
-    }),
+    // For users, only show activity for their own tickets
+    isAdmin
+      ? prisma.activityLog.findMany({
+          take: 10,
+          orderBy: { createdAt: 'desc' },
+          include: { actor: { select: { id: true, name: true } } },
+        })
+      : prisma.activityLog.findMany({
+          take: 10,
+          where: { ticket: { userId, deletedAt: null } },
+          orderBy: { createdAt: 'desc' },
+          include: { actor: { select: { id: true, name: true } } },
+        }),
   ]);
 
   const byPriority: Record<string, number> = {};
@@ -44,7 +64,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     byCategory[c.category] = c._count._all;
   }
 
-  return {
+  const stats: DashboardStats = {
     totalTickets,
     openTickets,
     inProgressTickets,
@@ -62,4 +82,17 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       createdAt: a.createdAt.toISOString(),
     })),
   };
+
+  // For non-admin users, include per-user breakdown
+  if (!isAdmin && userId) {
+    stats.myTickets = {
+      total: totalTickets,
+      open: openTickets,
+      inProgress: inProgressTickets,
+      resolved: resolvedTickets,
+      closed: closedTickets,
+    };
+  }
+
+  return stats;
 }

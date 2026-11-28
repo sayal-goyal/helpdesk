@@ -16,6 +16,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import readline from 'readline';
+import { passwordSchema, emailSchema, nameSchema } from '@helpdesk/contracts';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -71,25 +72,26 @@ async function readPassword(prompt: string): Promise<string> {
 async function main(): Promise<void> {
   console.log('🔐 Helpdesk Admin Account Creator\n');
 
-  const name = (await readLine('Admin name: ')).trim();
-  if (!name) {
-    console.error('❌ Name is required');
+  const rawName = (await readLine('Admin name: ')).trim();
+  const nameResult = nameSchema.safeParse(rawName);
+  if (!nameResult.success) {
+    console.error('❌ Invalid name:', nameResult.error.issues.map((i) => i.message).join(', '));
     process.exit(1);
   }
+  const name = nameResult.data;
 
-  const email = (await readLine('Admin email: ')).trim().toLowerCase();
-  if (!email) {
-    console.error('❌ Email is required');
+  const rawEmail = (await readLine('Admin email: ')).trim();
+  const emailResult = emailSchema.safeParse(rawEmail);
+  if (!emailResult.success) {
+    console.error('❌ Invalid email:', emailResult.error.issues.map((i) => i.message).join(', '));
     process.exit(1);
   }
+  const email = emailResult.data;
 
   const password = await readPassword('Admin password: ');
-  if (password.length < 8) {
-    console.error('❌ Password must be at least 8 characters');
-    process.exit(1);
-  }
-  if (password.length > 72) {
-    console.error('❌ Password must be at most 72 characters (bcrypt input limit)');
+  const passwordResult = passwordSchema.safeParse(password);
+  if (!passwordResult.success) {
+    console.error('❌ Invalid password:', passwordResult.error.issues.map((i) => i.message).join(', '));
     process.exit(1);
   }
 

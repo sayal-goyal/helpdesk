@@ -72,7 +72,7 @@ export interface CommentResponse {
   ticketId: string;
   userId: string;
   message: string;
-  user?: { id: string; name: string };
+  user?: { id: string; name: string; role?: string };
   createdAt: string;
   updatedAt: string;
 }
@@ -100,4 +100,11 @@ export interface DashboardStats {
   byPriority: Record<string, number>;
   byCategory: Record<string, number>;
   recentActivity: ActivityLogResponse[];
+  myTickets?: {
+    total: number;
+    open: number;
+    inProgress: number;
+    resolved: number;
+    closed: number;
+  };
 }

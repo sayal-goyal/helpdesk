@@ -6,7 +6,7 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
   DIRECT_URL: z.url().optional(),
   JWT_SECRET: z.string().min(32),
-  JWT_EXPIRES_IN: z.string().default('7d'),
+  JWT_EXPIRES_IN: z.string().default('1h'),
   FRONTEND_URL: z.url().default('http://localhost:3000'),
 });
 
