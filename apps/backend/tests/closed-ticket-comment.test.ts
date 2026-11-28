@@ -8,20 +8,27 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TicketStatus } from '@helpdesk/contracts';
 
 // Mock the database module before importing the service
-vi.mock('../src/database/index.js', () => ({
-  prisma: {
-    ticket: {
-      findFirst: vi.fn(),
+vi.mock('../src/database/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/database/locking.js')>();
+  return {
+    lockTicket: actual.lockTicket,
+    isSerializationConflict: actual.isSerializationConflict,
+    withSerializableRetry: actual.withSerializableRetry,
+    prisma: {
+      ticket: {
+        findFirst: vi.fn(),
+        findUnique: vi.fn(),
+      },
+      comment: {
+        create: vi.fn(),
+      },
+      activityLog: {
+        create: vi.fn(),
+      },
+      $transaction: vi.fn(),
     },
-    comment: {
-      create: vi.fn(),
-    },
-    activityLog: {
-      create: vi.fn(),
-    },
-    $transaction: vi.fn(),
-  },
-}));
+  };
+});
 
 // Mock the event dispatcher
 vi.mock('../src/events/index.js', () => ({
@@ -47,13 +54,13 @@ describe('Comments Service - closed ticket guard', () => {
       deletedAt: null,
     };
 
-    // Simulate the transaction executing the callback inline
     (prisma.$transaction as ReturnType<typeof vi.fn>).mockImplementation(
       async (fn: (tx: typeof prisma) => Promise<unknown>) => {
-        // Inside the tx callback, ticket.findFirst returns the closed ticket
         const mockTx = {
+          $queryRaw: vi.fn().mockResolvedValue([{ id: closedTicket.id }]),
           ticket: {
             findFirst: vi.fn().mockResolvedValue(closedTicket),
+            findUnique: vi.fn().mockResolvedValue(closedTicket),
           },
           comment: {
             create: vi.fn(),
@@ -85,8 +92,10 @@ describe('Comments Service - closed ticket guard', () => {
     (prisma.$transaction as ReturnType<typeof vi.fn>).mockImplementation(
       async (fn: (tx: typeof prisma) => Promise<unknown>) => {
         const mockTx = {
+          $queryRaw: vi.fn().mockResolvedValue([{ id: closedTicket.id }]),
           ticket: {
             findFirst: vi.fn().mockResolvedValue(closedTicket),
+            findUnique: vi.fn().mockResolvedValue(closedTicket),
           },
           comment: {
             create: vi.fn(),
@@ -128,8 +137,10 @@ describe('Comments Service - closed ticket guard', () => {
     (prisma.$transaction as ReturnType<typeof vi.fn>).mockImplementation(
       async (fn: (tx: typeof prisma) => Promise<unknown>) => {
         const mockTx = {
+          $queryRaw: vi.fn().mockResolvedValue([{ id: openTicket.id }]),
           ticket: {
             findFirst: vi.fn().mockResolvedValue(openTicket),
+            findUnique: vi.fn().mockResolvedValue(openTicket),
           },
           comment: {
             create: vi.fn().mockResolvedValue(createdComment),

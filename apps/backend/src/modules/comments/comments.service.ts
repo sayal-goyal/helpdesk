@@ -1,6 +1,6 @@
 import type { CommentResponse, PaginationMeta } from '@helpdesk/contracts';
 import { ActivityEventType, TicketStatus } from '@helpdesk/contracts';
-import { prisma } from '../../database/index.js';
+import { prisma, lockTicket, withSerializableRetry } from '../../database/index.js';
 import { eventDispatcher, type TransactionClient } from '../../events/index.js';
 import { NotFoundError, BadRequestError } from '../../errors/index.js';
 
@@ -91,41 +91,41 @@ export async function createComment(
   isAdmin: boolean,
   message: string,
 ): Promise<CommentResponse> {
-  // Fix 1: Read ticket INSIDE the transaction for atomicity
-  const comment = await prisma.$transaction(async (tx: TransactionClient) => {
-    const ticket = await tx.ticket.findFirst({
-      where: {
-        id: ticketId,
-        deletedAt: null,
-        // Fix 2: For non-admin, verify ownership
-        ...(!isAdmin ? { userId } : {}),
+  // Lock the parent ticket row inside a Serializable transaction so concurrent
+  // status transitions (e.g. closing) or soft-deletions cannot race with comment writes.
+  const comment = await withSerializableRetry(() =>
+    prisma.$transaction(
+      async (tx: TransactionClient) => {
+        const ticket = await lockTicket(tx, ticketId);
+
+        if (!ticket || ticket.deletedAt) throw new NotFoundError('Ticket not found');
+        if (!isAdmin && ticket.userId !== userId) throw new NotFoundError('Ticket not found');
+
+        // Reject comments on CLOSED tickets
+        if (ticket.status === TicketStatus.CLOSED) {
+          throw new BadRequestError('Cannot comment on a closed ticket');
+        }
+
+        const created = await tx.comment.create({
+          data: { ticketId, userId, message },
+          select: commentSelect,
+        });
+
+        await eventDispatcher.dispatch(
+          {
+            type: ActivityEventType.COMMENT_ADDED,
+            ticketId,
+            actorId: userId,
+            metadata: { commentId: created.id },
+          },
+          tx,
+        );
+
+        return created;
       },
-    });
-
-    if (!ticket) throw new NotFoundError('Ticket not found');
-
-    // Fix 2: Reject comments on CLOSED tickets
-    if (ticket.status === TicketStatus.CLOSED) {
-      throw new BadRequestError('Cannot comment on a closed ticket');
-    }
-
-    const created = await tx.comment.create({
-      data: { ticketId, userId, message },
-      select: commentSelect,
-    });
-
-    await eventDispatcher.dispatch(
-      {
-        type: ActivityEventType.COMMENT_ADDED,
-        ticketId,
-        actorId: userId,
-        metadata: { commentId: created.id },
-      },
-      tx,
-    );
-
-    return created;
-  });
+      { isolationLevel: 'Serializable' },
+    ),
+  );
 
   return toCommentResponse(comment as CommentRow);
 }

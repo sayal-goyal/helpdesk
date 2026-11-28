@@ -24,7 +24,7 @@ helpdesk/
 |---------|----------|
 | Auth | Custom JWT (HS256), 1h expiry, stored in HttpOnly cookie |
 | BFF | Next.js route handlers proxy to Express; JWT never reaches browser JS |
-| DB locking | `SELECT FOR UPDATE` + serializable transactions with retry |
+| DB locking | `SELECT FOR UPDATE` (`helpdesk.tickets`) + serializable transactions with bounded P2034/40001 retry |
 | Validation | Shared Zod v4 schemas across frontend and backend |
 | Events | Synchronous event dispatcher persists activity logs inside transactions |
 | Soft-delete | `deletedAt` timestamp on tickets; excluded from all queries |
@@ -105,8 +105,11 @@ cd apps/frontend && bun dev
 ## Testing
 
 ```bash
-# Unit and integration tests (mocked DB)
-bun run --filter '@helpdesk/backend' test
+# Unit and regression tests (backend Vitest + frontend security tests)
+bun run test
+
+# Real PostgreSQL integration tests (requires DATABASE_URL and migrated schema)
+bun run --filter '@helpdesk/backend' test:integration
 
 # Type checking
 bun run typecheck
@@ -208,11 +211,11 @@ NODE_ENV=production
 
 | Setting | Value |
 |---------|-------|
-| Framework | Other |
+| Framework | Express (`src/index.ts`) |
 | Root directory | `apps/backend` |
-| Build command | `cd ../.. && bun run --filter '@helpdesk/contracts' build && cd apps/backend && bun run build` |
+| Node.js version | `24.x` (set via `engines.node` in `package.json`) |
+| Build command | `cd ../.. && bun run --filter '@helpdesk/contracts' build && cd apps/backend && bun run prisma:generate && bun run build` |
 | Install command | `cd ../.. && bun install --frozen-lockfile` |
-| Output directory | `dist` |
 
 **Environment variables (Vercel project settings):**
 ```
@@ -231,14 +234,12 @@ NODE_ENV=production
 DATABASE_URL=$DIRECT_URL bunx prisma migrate deploy
 ```
 
-### Prisma on Vercel
+### Prisma and bcrypt on Vercel
 
-Add to `apps/backend/package.json` scripts:
-```json
-"postinstall": "prisma generate"
-```
-
-This ensures the Prisma client is generated during Vercel's build step.
+- `apps/backend/prisma/schema.prisma` sets `binaryTargets = ["native", "rhel-openssl-3.0.x"]` so Prisma generates the Linux OpenSSL 3.0 query engine required by Vercel Functions.
+- `apps/backend/package.json` defines `"postinstall": "prisma generate"` and `apps/backend/vercel.json` runs `prisma:generate` during build.
+- `apps/backend/vercel.json` uses the official Express `src/index.ts` entry point (`"framework": "express"`) without `dist/server.js` rewrites, and `package.json` pins `"engines": { "node": "24.x" }`.
+- `bcrypt` v6 ships N-API `linux-x64` prebuilds compatible with Node.js `24.x`.
 
 ---
 
@@ -250,14 +251,14 @@ This ensures the Prisma client is generated during Vercel's build step.
 | In-memory rate limiting | Resets on function restart; use Redis in production |
 | Serializable transactions | May surface retryable errors under very high concurrency |
 | Vercel function cold starts | First request after idle may be slow |
-| bcrypt native bindings | Requires `nodejs20.x` runtime on Vercel (not Edge) |
+| bcrypt native bindings | Requires Node.js runtime (`24.x` LTS via `engines.node`, not Edge) |
 | No real-time updates | Ticket status changes require page refresh |
 
 ---
 
 ## Security Trade-offs
 
-- **JWT in HttpOnly cookie**: prevents XSS token theft; vulnerable to CSRF (mitigated by origin check in BFF proxy)
+- **JWT in HttpOnly cookie**: prevents XSS token theft; CSRF is mitigated by shared complete-origin validation (scheme + host + port) on `/api/auth/{login,register,logout}` and `/api/proxy/*` mutations, plus `Cache-Control: no-store` on all auth and proxy responses.
 - **No token revocation**: JWT is valid until expiry; logout only clears the client cookie
 - **bcrypt work factor 12**: good balance of security vs. latency for a monolith; adjust for serverless cold-start budget
 - **Password max 72 bytes**: enforced at schema level to match bcrypt's internal limit

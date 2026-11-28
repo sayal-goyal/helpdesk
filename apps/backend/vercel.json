@@ -1,18 +1,14 @@
 {
-  "version": 2,
-  "buildCommand": "cd ../.. && bun run --filter '@helpdesk/contracts' build && cd apps/backend && bun run build",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
   "installCommand": "cd ../.. && bun install --frozen-lockfile",
-  "outputDirectory": "dist",
+  "buildCommand": "cd ../.. && bun run --filter '@helpdesk/contracts' build && cd apps/backend && bun run prisma:generate && bun run build",
   "regions": ["bom1"],
   "functions": {
-    "dist/server.js": {
-      "runtime": "nodejs20.x",
+    "src/index.ts": {
       "maxDuration": 30
     }
   },
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/dist/server.js" }
-  ],
   "env": {
     "NODE_ENV": "production"
   }

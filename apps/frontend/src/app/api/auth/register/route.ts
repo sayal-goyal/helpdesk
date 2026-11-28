@@ -1,8 +1,11 @@
-import { type NextRequest, NextResponse } from 'next/server';
-import { apiRegister } from '@/lib/api';
-import { ApiError } from '@/lib/api';
+import { type NextRequest } from 'next/server';
+import { apiRegister, ApiError } from '@/lib/api';
+import { enforceMutationCsrf, jsonNoStore } from '@/lib/security';
 
 export async function POST(req: NextRequest) {
+  const csrfError = enforceMutationCsrf(req);
+  if (csrfError) return csrfError;
+
   try {
     const { name, email, password } = (await req.json()) as {
       name: string;
@@ -11,14 +14,11 @@ export async function POST(req: NextRequest) {
     };
 
     const result = await apiRegister(name, email, password);
-    return NextResponse.json({ user: result.user }, { status: 201 });
+    return jsonNoStore({ user: result.user }, { status: 201 });
   } catch (err) {
     if (err instanceof ApiError) {
-      return NextResponse.json(
-        { error: err.message },
-        { status: err.status },
-      );
+      return jsonNoStore({ error: err.message }, { status: err.status });
     }
-    return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
+    return jsonNoStore({ error: 'Registration failed' }, { status: 500 });
   }
 }

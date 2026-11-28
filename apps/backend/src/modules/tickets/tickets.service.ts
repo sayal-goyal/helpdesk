@@ -1,6 +1,6 @@
 import type { PaginationMeta, TicketResponse } from '@helpdesk/contracts';
 import { TicketStatus, ActivityEventType, ALLOWED_STATUS_TRANSITIONS } from '@helpdesk/contracts';
-import { prisma } from '../../database/index.js';
+import { prisma, lockTicket, withSerializableRetry } from '../../database/index.js';
 import { eventDispatcher, type TransactionClient } from '../../events/index.js';
 import { NotFoundError, ForbiddenError, BadRequestError } from '../../errors/index.js';
 
@@ -54,40 +54,6 @@ function toTicketResponse(ticket: TicketRowFixed): TicketResponse {
     resolvedAt: ticket.resolvedAt?.toISOString() ?? null,
     _count: ticket._count,
   };
-}
-
-// ─── Row-lock helper ─────────────────────────────────────
-// Acquires a FOR UPDATE lock on the ticket row within an existing transaction.
-// Falls back gracefully if the ticket is not found (returns null).
-async function lockTicket(tx: TransactionClient, ticketId: string) {
-  // Use raw SQL to lock the row; Prisma does not expose SELECT FOR UPDATE directly.
-  await (tx as unknown as { $executeRaw: (...args: unknown[]) => Promise<number> }).$executeRaw`
-    SELECT id FROM helpdesk."Ticket" WHERE id = ${ticketId} FOR UPDATE
-  `;
-  return tx.ticket.findUnique({ where: { id: ticketId } });
-}
-
-// ─── Serializable-transaction retry wrapper ──────────────
-const MAX_RETRIES = 3;
-
-async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
-  let lastErr: unknown;
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      // Postgres serialization failure code 40001
-      if (msg.includes('40001') || msg.includes('could not serialize')) {
-        lastErr = err;
-        // Brief backoff before retry
-        await new Promise((r) => setTimeout(r, 50 * (attempt + 1)));
-        continue;
-      }
-      throw err;
-    }
-  }
-  throw lastErr;
 }
 
 // ─── Service methods ─────────────────────────────────────
@@ -217,7 +183,7 @@ export async function updateTicket(
   // Admins cannot edit ticket content (only status/priority)
   if (isAdmin) throw new ForbiddenError('Admins cannot edit ticket content');
 
-  return withRetry(() =>
+  return withSerializableRetry(() =>
     prisma.$transaction(
       async (tx: TransactionClient) => {
         // Lock the row to prevent concurrent edits
@@ -280,7 +246,7 @@ export async function deleteTicket(
   // Admins cannot delete user tickets
   if (isAdmin) throw new ForbiddenError('Admins cannot delete tickets');
 
-  await withRetry(() =>
+  await withSerializableRetry(() =>
     prisma.$transaction(
       async (tx: TransactionClient) => {
         const ticket = await lockTicket(tx, ticketId);
@@ -316,7 +282,7 @@ export async function updateTicketStatus(
   userId: string,
   newStatus: TicketStatus,
 ): Promise<TicketResponse> {
-  return withRetry(() =>
+  return withSerializableRetry(() =>
     prisma.$transaction(
       async (tx: TransactionClient) => {
         const ticket = await lockTicket(tx, ticketId);
@@ -388,7 +354,7 @@ export async function updateTicketPriority(
   userId: string,
   newPriority: string,
 ): Promise<TicketResponse> {
-  return withRetry(() =>
+  return withSerializableRetry(() =>
     prisma.$transaction(
       async (tx: TransactionClient) => {
         const ticket = await lockTicket(tx, ticketId);

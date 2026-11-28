@@ -6,16 +6,22 @@ import { TicketStatus, ActivityEventType } from '@helpdesk/contracts';
 
 const { mockDispatch } = vi.hoisted(() => ({ mockDispatch: vi.fn() }));
 
-vi.mock('../src/database/index.js', () => ({
-  prisma: {
-    ticket: {
-      findFirst: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
+vi.mock('../src/database/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/database/locking.js')>();
+  return {
+    lockTicket: actual.lockTicket,
+    isSerializationConflict: actual.isSerializationConflict,
+    withSerializableRetry: actual.withSerializableRetry,
+    prisma: {
+      ticket: {
+        findFirst: vi.fn(),
+        findUnique: vi.fn(),
+        update: vi.fn(),
+      },
+      $transaction: vi.fn(),
     },
-    $transaction: vi.fn(),
-  },
-}));
+  };
+});
 
 vi.mock('../src/events/index.js', () => ({
   eventDispatcher: {
@@ -46,8 +52,8 @@ const baseTicket = {
 
 function makeMockTx(returnTicket = baseTicket) {
   return {
-    // $executeRaw is called by lockTicket for SELECT FOR UPDATE
-    $executeRaw: vi.fn().mockResolvedValue(1),
+    // $queryRaw is called by lockTicket for parameterized SELECT FOR UPDATE
+    $queryRaw: vi.fn().mockResolvedValue([{ id: returnTicket.id }]),
     ticket: {
       findFirst: vi.fn().mockResolvedValue(returnTicket),
       findUnique: vi.fn().mockResolvedValue(returnTicket),

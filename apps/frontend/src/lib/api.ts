@@ -16,7 +16,7 @@ import type {
   PaginationMeta,
 } from '@helpdesk/contracts';
 
-const API_BASE = process.env.API_BASE_URL ?? 'http://localhost:4000';
+import { getApiBaseUrl } from './security';
 
 export class ApiError extends Error {
   constructor(
@@ -33,6 +33,11 @@ async function request<T>(
   path: string,
   options: RequestInit & { token?: string } = {},
 ): Promise<ApiResponse<T>> {
+  const apiBase = getApiBaseUrl({ allowDevFallback: true });
+  if (!apiBase) {
+    throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'API_BASE_URL is not configured for production');
+  }
+
   const { token, ...fetchOptions } = options;
 
   const headers: Record<string, string> = {
@@ -44,7 +49,7 @@ async function request<T>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}/api${path}`, {
+  const res = await fetch(`${apiBase}/api${path}`, {
     ...fetchOptions,
     headers,
     cache: 'no-store',

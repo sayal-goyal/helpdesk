@@ -2,10 +2,10 @@
 
 ## Authentication
 
-- **Method:** Custom JWT tokens with bcrypt password hashing
-- **Token format:** Bearer token in Authorization header
-- **Token expiry:** Configurable (default: 7 days)
-- **Password hashing:** bcrypt with default salt rounds
+- **Method:** Custom JWT tokens with bcrypt password hashing (12 rounds, 72-byte max UTF-8 check)
+- **Token format:** Bearer token in Authorization header (forwarded server-side by Next.js BFF from an `HttpOnly`, `SameSite=Lax` cookie)
+- **Token expiry:** Configurable (`JWT_EXPIRES_IN`, default `1h`)
+- **Password hashing:** bcrypt (`^6.0.0`) with work factor 12
 
 ## Authorization
 
@@ -42,7 +42,7 @@ Two roles: `USER` and `ADMIN`
 - Soft-deleted tickets excluded from normal queries
 - Database credentials never committed to source control
 
-## Transport Security
+## BFF & Transport Security
 
 - **Helmet** — sets security HTTP headers
   - `X-Content-Type-Options: nosniff`
@@ -50,6 +50,10 @@ Two roles: `USER` and `ADMIN`
   - Strict-Transport-Security
   - Content-Security-Policy
 - **CORS** — restricted to configured frontend origin
+- **CSRF / Origin validation** — shared complete-origin validation (`scheme + host + port`, plus `Sec-Fetch-Site` check) enforced on `/api/auth/login`, `/api/auth/register`, `/api/auth/logout`, and `/api/proxy/*` mutations
+- **No-store caching** — `Cache-Control: no-store, no-cache, must-revalidate, private`, `Pragma: no-cache`, and `Expires: 0` on all `/api/auth/*` and `/api/proxy/*` responses
+- **Strict BFF proxy allowlist** — only explicit ticket/comment/activity/dashboard paths and methods are forwarded; auth routes are excluded
+- **Database concurrency** — ticket mutations and comment creation acquire PostgreSQL `SELECT ... FOR UPDATE` locks on `helpdesk.tickets` inside `Serializable` transactions with bounded retries for Prisma `P2034` / PostgreSQL `40001` conflicts
 - **JSON body limit** — 1MB maximum request size
 - **HTTPS** — enforced in production via Vercel
 
@@ -87,9 +91,9 @@ Two roles: `USER` and `ADMIN`
 - Validation errors return structured `422` responses with field-level details
 - Shared validation constants prevent inconsistency between client and server
 
-## Known Limitations (P01)
+## Known Limitations
 
-- No rate limiting yet (planned for production hardening)
-- No CSRF protection (stateless JWT, not cookie-based)
-- No request ID tracking yet
-- No audit logging beyond activity events
+- In-memory rate limiting resets across serverless cold starts (Redis recommended for distributed enforcement)
+- No refresh tokens (users re-authenticate after 1h expiry)
+- No token revocation store prior to JWT expiration
+- No audit logging beyond ticket activity events
