@@ -1,11 +1,11 @@
 import express, { type Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import swaggerUi from 'swagger-ui-express';
 import { errorHandler, requestLogger } from './middlewares/index.js';
 import { registerEventHandlers } from './events/index.js';
 import { sendSuccess } from './utils/index.js';
 import { swaggerSpec } from './config/swagger.js';
+import docsRouter from './modules/docs/docs.routes.js';
 import { authRouter } from './modules/auth/index.js';
 import { ticketsRouter } from './modules/tickets/index.js';
 import { commentsRouter } from './modules/comments/index.js';
@@ -35,7 +35,12 @@ app.use(requestLogger as unknown as express.RequestHandler);
 
 // ─── API Documentation ─────────────────────────────────
 
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec) as express.RequestHandler);
+app.get('/api/docs.json', (_req, res) => {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.json(swaggerSpec);
+});
+
+app.use('/api/docs', docsRouter);
 
 // ─── Health Check ───────────────────────────────────────
 
