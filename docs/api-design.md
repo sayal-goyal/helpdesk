@@ -71,8 +71,8 @@ Authorization: Bearer <token>
 | POST | `/api/tickets` | User | Create ticket |
 | GET | `/api/tickets` | Yes | List tickets (own for user, all for admin) |
 | GET | `/api/tickets/:id` | Yes | Get ticket detail |
-| PATCH | `/api/tickets/:id` | Yes | Update ticket |
-| DELETE | `/api/tickets/:id` | User | Soft-delete ticket |
+| PATCH | `/api/tickets/:id` | User | Update own OPEN ticket |
+| DELETE | `/api/tickets/:id` | User | Soft-delete own OPEN ticket |
 
 **Query Parameters (GET /api/tickets):**
 - `page` — Page number (default: 1)
@@ -101,7 +101,7 @@ Authorization: Bearer <token>
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/dashboard/stats` | Admin | Dashboard statistics |
+| GET | `/api/dashboard/stats` | Yes | Dashboard statistics (own for user, all for admin) |
 
 ## Role Permission Matrix
 
@@ -118,7 +118,7 @@ Authorization: Bearer <token>
 | Change ticket priority | — | ✅ |
 | Comment on own ticket | ✅ | — |
 | Comment on any ticket | — | ✅ |
-| View dashboard stats | — | ✅ |
+| View dashboard stats | ✅ | ✅ |
 
 ## Ticket Lifecycle
 

@@ -151,7 +151,7 @@ router.get('/:id', validate({ params: idParamSchema }), getTicketHandler);
  * @openapi
  * /tickets/{id}:
  *   patch:
- *     summary: Update ticket fields (users on own OPEN tickets; admins on any)
+ *     summary: Update ticket fields (ticket owner on own OPEN tickets only)
  *     tags: [Tickets]
  *     security:
  *       - bearerAuth: []
@@ -189,7 +189,7 @@ router.patch('/:id', authorize('USER'), validate({ params: idParamSchema, body: 
  * @openapi
  * /tickets/{id}:
  *   delete:
- *     summary: Soft-delete a ticket (users on own OPEN tickets; admins on any)
+ *     summary: Soft-delete a ticket (ticket owner on own OPEN tickets only)
  *     tags: [Tickets]
  *     security:
  *       - bearerAuth: []

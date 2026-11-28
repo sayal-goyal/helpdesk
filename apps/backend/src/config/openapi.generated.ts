@@ -305,7 +305,7 @@ export const openapiSpec = {
         }
       },
       "patch": {
-        "summary": "Update ticket fields (users on own OPEN tickets; admins on any)",
+        "summary": "Update ticket fields (ticket owner on own OPEN tickets only)",
         "tags": [
           "Tickets"
         ],
@@ -359,7 +359,7 @@ export const openapiSpec = {
         }
       },
       "delete": {
-        "summary": "Soft-delete a ticket (users on own OPEN tickets; admins on any)",
+        "summary": "Soft-delete a ticket (ticket owner on own OPEN tickets only)",
         "tags": [
           "Tickets"
         ],
