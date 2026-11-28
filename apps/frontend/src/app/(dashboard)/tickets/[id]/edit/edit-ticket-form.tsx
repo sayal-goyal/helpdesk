@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { TicketResponse } from '@helpdesk/contracts';
 import { TicketCategory } from '@helpdesk/contracts';
 import { Loader2 } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/error-utils';
 
 const categories = Object.values(TicketCategory);
 
@@ -32,10 +33,10 @@ export function EditTicketForm({ ticket }: EditTicketFormProps) {
         body: JSON.stringify({ title, description, category }),
       });
 
-      const data = await res.json() as { error?: string };
+      const data = (await res.json()) as { error?: unknown };
 
       if (!res.ok) {
-        setError(data.error ?? 'Failed to update ticket');
+        setError(extractApiErrorMessage(data, 'Failed to update ticket'));
         return;
       }
 

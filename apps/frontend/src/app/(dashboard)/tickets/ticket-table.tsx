@@ -8,25 +8,52 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Ticket, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatDate } from '@/lib/date-utils';
 
+interface TicketTableQuery {
+  search?: string;
+  status?: string;
+  priority?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+  limit?: number;
+}
+
 interface TicketTableProps {
   tickets: TicketResponse[];
   meta: PaginationMeta;
   isAdmin: boolean;
   currentPage: number;
   baseHref: string;
+  query?: TicketTableQuery;
 }
 
-export function TicketTable({ tickets, meta, isAdmin, currentPage, baseHref }: TicketTableProps) {
+export function TicketTable({
+  tickets,
+  meta,
+  isAdmin,
+  currentPage,
+  baseHref,
+  query,
+}: TicketTableProps) {
+  const hasFilters = Boolean(query?.search || query?.status || query?.priority);
+
   if (tickets.length === 0) {
+    const description = hasFilters
+      ? 'No tickets match your current search or filters.'
+      : isAdmin
+        ? 'No support tickets have been submitted yet.'
+        : 'Create your first support ticket to get started.';
+
     return (
       <EmptyState
         icon={Ticket}
         title="No tickets found"
-        description="Create your first support ticket to get started."
+        description={description}
         action={
-          <Link href="/tickets/new" className="btn-primary text-sm">
-            New ticket
-          </Link>
+          !isAdmin && !hasFilters ? (
+            <Link href="/tickets/new" className="btn-primary text-sm">
+              New ticket
+            </Link>
+          ) : undefined
         }
       />
     );
@@ -34,13 +61,21 @@ export function TicketTable({ tickets, meta, isAdmin, currentPage, baseHref }: T
 
   function pageHref(page: number) {
     const url = new URL(baseHref, 'http://x');
+    if (query?.search) url.searchParams.set('search', query.search);
+    if (query?.status) url.searchParams.set('status', query.status);
+    if (query?.priority) url.searchParams.set('priority', query.priority);
+    if (query?.sortBy && query.sortBy !== 'createdAt') url.searchParams.set('sortBy', query.sortBy);
+    if (query?.sortOrder && query.sortOrder !== 'desc') {
+      url.searchParams.set('sortOrder', query.sortOrder);
+    }
+    if (query?.limit) url.searchParams.set('limit', String(query.limit));
     url.searchParams.set('page', String(page));
     return `${url.pathname}?${url.searchParams.toString()}`;
   }
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Table (desktop) */}
+      {/* Table */}
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -107,7 +142,7 @@ export function TicketTable({ tickets, meta, isAdmin, currentPage, baseHref }: T
           </span>
           <div className="flex items-center gap-2">
             {meta.hasPreviousPage ? (
-              <Link href={pageHref(currentPage - 1)} className="btn-secondary py-1 px-2">
+              <Link href={pageHref(currentPage - 1)} className="btn-secondary py-1 px-2" aria-label="Previous page">
                 <ChevronLeft className="size-4" />
               </Link>
             ) : (
@@ -119,7 +154,7 @@ export function TicketTable({ tickets, meta, isAdmin, currentPage, baseHref }: T
               {currentPage} / {meta.totalPages}
             </span>
             {meta.hasNextPage ? (
-              <Link href={pageHref(currentPage + 1)} className="btn-secondary py-1 px-2">
+              <Link href={pageHref(currentPage + 1)} className="btn-secondary py-1 px-2" aria-label="Next page">
                 <ChevronRight className="size-4" />
               </Link>
             ) : (

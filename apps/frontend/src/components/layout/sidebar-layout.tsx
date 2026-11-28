@@ -22,12 +22,13 @@ interface NavItem {
   label: string;
   icon: React.ElementType;
   adminOnly?: boolean;
+  userOnly?: boolean;
 }
 
 const navItems: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/tickets', label: 'My Tickets', icon: Ticket },
-  { href: '/tickets/new', label: 'New Ticket', icon: Plus },
+  { href: '/tickets', label: 'My Tickets', icon: Ticket, userOnly: true },
+  { href: '/tickets/new', label: 'New Ticket', icon: Plus, userOnly: true },
 ];
 
 function NavLink({ item, onClick }: { item: NavItem; onClick?: () => void }) {
@@ -59,6 +60,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
 
   const visibleItems = navItems.filter((item) => {
     if (item.adminOnly && user?.role !== 'ADMIN') return false;
+    if (item.userOnly && user?.role === 'ADMIN') return false;
     return true;
   });
 

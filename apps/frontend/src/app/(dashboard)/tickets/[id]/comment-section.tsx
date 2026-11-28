@@ -7,6 +7,7 @@ import { Loader2, MessageSquare, ChevronLeft, ChevronRight } from 'lucide-react'
 import { timeAgo } from '@/lib/date-utils';
 import { RoleBadge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
+import { extractApiErrorMessage } from '@/lib/error-utils';
 
 interface CommentSectionProps {
   comments: CommentResponse[];
@@ -44,9 +45,9 @@ export function CommentSection({
         body: JSON.stringify({ message: message.trim() }),
       });
 
-      const data = await res.json() as { error?: string };
+      const data = (await res.json()) as { error?: unknown };
       if (!res.ok) {
-        setError(data.error ?? 'Failed to post comment');
+        setError(extractApiErrorMessage(data, 'Failed to post comment'));
       } else {
         setMessage('');
         router.refresh();

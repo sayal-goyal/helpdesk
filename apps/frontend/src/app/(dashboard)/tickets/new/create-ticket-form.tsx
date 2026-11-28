@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { TicketCategory, TicketPriority } from '@helpdesk/contracts';
+import { extractApiErrorMessage } from '@/lib/error-utils';
 
 const categories = Object.values(TicketCategory);
 const priorities = Object.values(TicketPriority);
@@ -29,10 +30,10 @@ export function CreateTicketForm() {
         body: JSON.stringify({ title, description, category, priority }),
       });
 
-      const data = await res.json() as { data?: { id: string }; error?: string };
+      const data = (await res.json()) as { data?: { id: string }; error?: unknown };
 
       if (!res.ok) {
-        setError(data.error ?? 'Failed to create ticket');
+        setError(extractApiErrorMessage(data, 'Failed to create ticket'));
         return;
       }
 

@@ -11,11 +11,13 @@
     "lint": "bun run --filter '*' lint",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test",
+    "test:e2e": "playwright test",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md,css}\" --ignore-path .gitignore",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md,css}\" --ignore-path .gitignore",
     "verify": "bun run lint && bun run typecheck && bun run test && bun run build"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "prettier": "^3.10.1",
     "typescript": "^5.9.3"
   }

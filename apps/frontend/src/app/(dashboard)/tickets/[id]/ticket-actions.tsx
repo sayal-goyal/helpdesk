@@ -6,6 +6,7 @@ import type { TicketResponse, UserResponse } from '@helpdesk/contracts';
 import { TicketStatus, TicketPriority, ALLOWED_STATUS_TRANSITIONS } from '@helpdesk/contracts';
 import { StatusBadge, PriorityBadge } from '@/components/ui/badge';
 import { Loader2, Trash2, Edit, ChevronDown } from 'lucide-react';
+import { extractApiErrorMessage } from '@/lib/error-utils';
 
 interface TicketActionsProps {
   ticket: TicketResponse;
@@ -35,8 +36,8 @@ export function TicketActions({ ticket, user }: TicketActionsProps) {
         body: JSON.stringify({ status: newStatus }),
       });
       if (!res.ok) {
-        const data = await res.json() as { error?: string };
-        setError(data.error ?? 'Failed to update status');
+        const data = (await res.json()) as { error?: unknown };
+        setError(extractApiErrorMessage(data, 'Failed to update status'));
       } else {
         router.refresh();
       }
@@ -57,8 +58,8 @@ export function TicketActions({ ticket, user }: TicketActionsProps) {
         body: JSON.stringify({ priority: newPriority }),
       });
       if (!res.ok) {
-        const data = await res.json() as { error?: string };
-        setError(data.error ?? 'Failed to update priority');
+        const data = (await res.json()) as { error?: unknown };
+        setError(extractApiErrorMessage(data, 'Failed to update priority'));
       } else {
         router.refresh();
       }
@@ -76,8 +77,8 @@ export function TicketActions({ ticket, user }: TicketActionsProps) {
     try {
       const res = await fetch(`/api/proxy/api/tickets/${ticket.id}`, { method: 'DELETE' });
       if (!res.ok) {
-        const data = await res.json() as { error?: string };
-        setError(data.error ?? 'Failed to delete ticket');
+        const data = (await res.json()) as { error?: unknown };
+        setError(extractApiErrorMessage(data, 'Failed to delete ticket'));
       } else {
         router.push('/tickets');
       }
@@ -107,6 +108,7 @@ export function TicketActions({ ticket, user }: TicketActionsProps) {
         {isAdmin && allowedNextStatuses.length > 0 && (
           <div className="relative">
             <select
+              aria-label="Change ticket status"
               className="input-base text-xs pr-8 appearance-none"
               defaultValue=""
               onChange={(e) => { if (e.target.value) handleStatusChange(e.target.value); }}
@@ -137,6 +139,7 @@ export function TicketActions({ ticket, user }: TicketActionsProps) {
         {isAdmin && (
           <div className="relative">
             <select
+              aria-label="Change ticket priority"
               className="input-base text-xs pr-8 appearance-none"
               value={ticket.priority}
               onChange={(e) => handlePriorityChange(e.target.value)}

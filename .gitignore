@@ -33,6 +33,10 @@ yarn-error.log*
 
 # Testing
 coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+.auth/
 
 # Prisma
 apps/backend/prisma/*.db
